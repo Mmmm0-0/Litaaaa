@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BLINK Security System v2.8</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --bp-black: #0b0b0b;
+            --bp-pink: #f4a9c2;
+            --bp-dark-pink: #e07a9b;
+            --bp-gray: #1a1a1a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Kanit', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bp-black);
+            color: #ffffff;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            perspective: 1000px;
+        }
+
+        .phone-container {
+            width: 375px;
+            height: 812px;
+            background: var(--bp-gray);
+            border: 4px solid var(--bp-pink);
+            border-radius: 40px;
+            box-shadow: 0px 0px 30px rgba(244, 169, 194, 0.3);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .notch {
+            width: 150px;
+            height: 30px;
+            background: var(--bp-black);
+            margin: 0 auto;
+            border-bottom-left-radius: 20px;
+            border-bottom-right-radius: 20px;
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+
+        /* หน้า Lock Screen */
+        .screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 40px 20px 20px 20px;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            background: linear-gradient(180deg, rgba(11,11,11,1) 60%, rgba(244,169,194,0.1) 100%);
+            z-index: 5;
+            opacity: 1;
+            transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+        }
+
+        .lock-time {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 3.5rem;
+            text-align: center;
+            color: var(--bp-pink);
+            margin-top: 30px;
+            text-shadow: 0 0 10px rgba(244, 169, 194, 0.5);
+        }
+
+        .lock-date {
+            text-align: center;
+            font-size: 1.1rem;
+            color: #888;
+            margin-bottom: 30px;
+        }
+
+        .passcode-container {
+            margin-top: auto;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .passcode-hint {
+            color: var(--bp-pink);
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+            letter-spacing: 1px;
+            height: 20px;
+        }
+
+        .passcode-inputs {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .dot {
+            width: 15px;
+            height: 15px;
+            border: 2px solid var(--bp-pink);
+            border-radius: 50%;
+            transition: background 0.15s, box-shadow 0.15s;
+        }
+
+        .dot.active {
+            background: var(--bp-pink);
+            box-shadow: 0 0 10px var(--bp-pink);
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            justify-items: center;
+            max-width: 240px;
+            margin: 0 auto 15px auto;
+        }
+
+        .key {
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(244, 169, 194, 0.2);
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.1s, transform 0.1s;
+        }
+
+        .key:active {
+            background: var(--bp-pink) !important;
+            color: var(--bp-black) !important;
+            transform: scale(0.9);
+        }
+
+        .bypass-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.2);
+            font-size: 0.75rem;
+            cursor: pointer;
+            text-decoration: underline;
+            margin-top: 10px;
+        }
+
+        /* หน้า Main Chat App */
+        .main-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bp-black);
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            padding-top: 35px;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(50px);
+            transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+            z-index: 1;
+        }
+
+        .chat-header {
+            padding: 15px;
+            background: var(--bp-gray);
+            border-bottom: 1px solid rgba(244, 169, 194, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: 2px solid var(--bp-pink);
+            background: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+        }
+
+        .header-info h3 {
+            font-size: 1rem;
+            color: var(--bp-pink);
+        }
+
+        .header-info p {
+            font-size: 0.75rem;
+            color: #00ff66;
+        }
+
+        .chat-body {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            scroll-behavior: smooth;
+        }
+
+        .chat-body::-webkit-scrollbar {
+            width: 0px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeInMsg 0.4s forwards ease-out;
+        }
+
+        .msg-ai {
+            background: var(--bp-gray);
+            color: #fff;
+            align-self: flex-start;
+            border-top-left-radius: 5px;
+            border-left: 3px solid var(--bp-pink);
+        }
+
+        .msg-system {
+            background: rgba(244, 169, 194, 0.1);
+            color: var(--bp-pink);
+            align-self: center;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.8rem;
+            border: 1px dashed var(--bp-pink);
+            text-align: center;
+            border-radius: 5px;
+        }
+
+        .msg-me {
+            background: var(--bp-pink);
+            color: var(--bp-black);
+            align-self: flex-end;
+            border-top-right-radius: 5px;
+            font-weight: bold;
+        }
+
+        .chat-footer {
+            padding: 15px;
+            background: var(--bp-gray);
+            display: flex;
+            justify-content: center;
+        }
+
+        .action-btn {
+            background: transparent;
+            border: 2px solid var(--bp-pink);
+            color: var(--bp-pink);
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .action-btn:active {
+            background: var(--bp-pink);
+            color: var(--bp-black);
+        }
+
+        .typed-cursor {
+            opacity: 1;
+            animation: blink 0.7s infinite;
+            color: var(--bp-pink);
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        @keyframes fadeInMsg {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .unlocked-active #lockScreen {
+            transform: translateY(-100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .unlocked-active #mainScreen {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+            z-index: 6;
+        }
+
+        .audio-container {
+            position: absolute;
+            top: -500px;
+            left: -500px;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="audio-container">
+        <div id="player1"></div>
+        <div id="player2"></div>
+    </div>
+
+    <div class="phone-container" id="phone">
+        <div class="notch"></div>
+
+        <div class="screen" id="lockScreen">
+            <div class="lock-time" id="clock">00:00</div>
+            <div class="lock-date">วันพฤหัสบดีที่ 28 พฤษภาคม</div>
+
+            <div class="passcode-container">
+                <div class="passcode-hint" id="hintText">ป้อนรหัสผ่านเพื่อถอดรหัสแฟ้มลับ</div>
+                <div class="passcode-inputs">
+                    <div class="dot" id="dot0"></div>
+                    <div class="dot" id="dot1"></div>
+                    <div class="dot" id="dot2"></div>
+                    <div class="dot" id="dot3"></div>
+                </div>
+
+                <div class="keypad">
+                    <div class="key" onclick="pressKey('1')">1</div>
+                    <div class="key" onclick="pressKey('2')">2</div>
+                    <div class="key" onclick="pressKey('3')">3</div>
+                    <div class="key" onclick="pressKey('4')">4</div>
+                    <div class="key" onclick="pressKey('5')">5</div>
+                    <div class="key" onclick="pressKey('6')">6</div>
+                    <div class="key" onclick="pressKey('7')">7</div>
+                    <div class="key" onclick="pressKey('8')">8</div>
+                    <div class="key" onclick="pressKey('9')">9</div>
+                    <div class="key" style="opacity:0; pointer-events:none;"></div>
+                    <div class="key" onclick="pressKey('0')">0</div>
+                    <div class="key" onclick="pressKey('CLR')" style="font-size:0.9rem; color: #ff4444;">CLR</div>
+                </div>
+
+                <button class="bypass-btn" onclick="forceUnlock()">[ ข้ามระบบป้องกัน ]</button>
+            </div>
+        </div>
+
+        <div class="main-screen" id="mainScreen">
+            <div class="chat-header">
+                <div class="avatar">👑</div>
+                <div class="header-info">
+                    <h3>LISA_AI_BOT (v5.28)</h3>
+                    <p>● ONLINE & READY TO ROAST</p>
+                </div>
+            </div>
+
+            <div class="chat-body" id="chatBody"></div>
+
+            <div class="chat-footer" id="chatFooter">
+                <button class="action-btn" id="nextBtn" onclick="processChat()">กดเพื่อถอดรหัสข้อมูลถัดไป 🔓</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+        function updateClock() {
+            const now = new Date();
+            let hours = now.getHours().toString().padStart(2, '0');
+            let minutes = now.getMinutes().toString().padStart(2, '0');
+            document.getElementById('clock').innerText = `${hours}:${minutes}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        let player1, player2;
+        let isMusicInitialized = false;
+
+        function onYouTubeIframeAPIReady() {
+            player1 = new YT.Player('player1', {
+                videoId: 'ioNng23DkIM', 
+                playerVars: { 'autoplay': 0, 'loop': 1, 'playlist': 'ioNng23DkIM', 'controls': 0 }
+            });
+
+            player2 = new YT.Player('player2', {
+                videoId: 'mB9NnoGv97I', 
+                playerVars: { 'autoplay': 0, 'loop': 1, 'playlist': 'mB9NnoGv97I', 'controls': 0 }
+            });
+        }
+
+        function startMusicOnInteraction() {
+            if (!isMusicInitialized) {
+                if (player1 && typeof player1.playVideo === 'function') {
+                    player1.playVideo();
+                }
+                if (player2 && typeof player2.cueVideoById === 'function') {
+                    player2.cueVideoById('mB9NnoGv97I');
+                }
+                isMusicInitialized = true;
+            }
+        }
+
+        // รหัสผ่านปลดล็อก 2805 อยู่ตรงแถวนี้แล้วนะแก (แถว 272)
+        const CORRECT_PIN = "2805"; 
+        let currentPin = "";
+
+        function pressKey(num) {
+            startMusicOnInteraction();
+
+            if (currentPin.length >= 4 && num !== 'CLR') return;
+
+            if (num === 'CLR') {
+                currentPin = "";
+                updateDots();
+                return;
+            }
+
+            currentPin += num;
+            updateDots();
+
+            if (currentPin.length === 4) {
+                if (currentPin === CORRECT_PIN) {
+                    executeUnlock();
+                } else {
+                    document.getElementById('hintText').innerText = "รหัสผิด! (วันเกิดแกอ่ะพิมพ์ให้ถูก!)";
+                    document.getElementById('hintText').style.color = "#ff4444";
+                    currentPin = "";
+                    setTimeout(updateDots, 300);
+                }
+            }
+        }
+
+        function updateDots() {
+            for (let i = 0; i < 4; i++) {
+                const dot = document.getElementById(`dot${i}`);
+                if (dot) {
+                    if (i < currentPin.length) {
+                        dot.classList.add('active');
+                    } else {
+                        dot.classList.remove('active');
+                    }
+                }
+            }
+        }
+
+        function executeUnlock() {
+            startMusicOnInteraction();
+
+            document.getElementById('hintText').innerText = "ACCESS GRANTED";
+            document.getElementById('hintText').style.color = "#00ff66";
+            
+            if (player1 && typeof player1.stopVideo === 'function') player1.stopVideo();
+            if (player2 && typeof player2.playVideo === 'function') player2.playVideo();
+
+            setTimeout(() => {
+                document.getElementById('phone').classList.add('unlocked-active');
+                startChatFlow();
+            }, 400);
+        }
+
+        function forceUnlock() {
+            executeUnlock();
+        }
+
+        const chatScript = [
+            { type: 'system', text: '--- ยินดีต้อนรับเข้าสู่ระบบเจาะแฟ้มลับ BLINK-OS ---' },
+            { type: 'ai', text: 'ฮั่นแน่... ปลดล็อกเข้ามาจนได้นะ ลิกกกก! สแกนใบหน้าแล้ว พบว่าเป็นมนุษย์เพื่อนที่ชอบสบตาฉันแล้วขำ 👁️👄👁️' },
+            { type: 'ai', text: 'นี่ลิซ่าตัวปลอมเองนะ! วันนี้วันที่ 28/05/2026 ใช่ป่ะ? วันเกิดแกอ่ะดิ้ แหมมม อายุเพิ่มขึ้นอีกปีแล้วนะ นึกว่าจะอายุเท่าเดิมซะอีก' },
+            // สแกนบั๊กคำซ้ำสำเร็จ: เปลี่ยนเป็นคำว่า "เนี่ย" ตัวเดียวเรียบร้อย! 👍
+            { type: 'me', text: 'เอ้า ยัยลิซ่าตัวปลอม รู้วันเกิดของฉันได้ไงเนี่ย 555555' },
+            { type: 'ai', text: 'รู้ดิ! เพาะคนที่เขียนฉันขึ้นมาคบกับเธอมา 8-9 ปีแล้วน่ะสิ นานจนนึกว่าเป็นเจ้ากรรมนายเวรกันมาตั้งแต่ชาติก่อน สนิทกันจนแค่มองหน้าก็รู้แล้วว่าแกกำลังคิดเรื่องไร้สาระอะไรอยู่ 🤣' },
+            { type: 'ai', text: 'เอาล่ะ... ลิซ่าตัวปลอมคนนี้ได้รับภารกิจลับจาก "เพื่อนสนิทที่สุดในโลก" ของแก ให้มาส่งข้อความเสียง(อ่านเอาเอง)ระดับ VIP ฟังให้ดีๆ นะ...' },
+            { type: 'system', text: '--- LOADING CRITICAL EMOTIONAL DATA (99%) ---' },
+            { type: 'ai', text: 'โย่ววว! แฮปปี้เบิร์ดเดย์นะเว้ยแก 💖 สุขสว่างไสวเหมือนแสงไฟในคอนเสิร์ต BLACKPINK ไปเลยนะแก! ขอให้แกมีความสุขมากๆ คิดสิ่งใดสมปรารถนา สวยวันสวยคืน (แต่ห้ามน้อยกว่าฉัน)' },
+            { type: 'ai', text: 'เอาละ... ต่อจากนี้จะเป็นโหมดซึ้งของจริงละนะ เตรียมทิชชู่ซับน้ำตาด้วยนะลิก... 🥺' },
+            { type: 'ai', text: 'ขอบคุณจริงๆ นะเว้ยแกที่ยอมฟังเรื่องเดิมๆ ซ้ำๆ ของฉันมาตลอด 8-9 ปี ขอบคุณที่เป็นเพื่อนกันมาได้นานขนาดนี้โดยที่ไม่หยุมหัวกันตายไปก่อน' },
+            { type: 'ai', text: 'ขอบคุณสำหรับคำปรึกษาทุกๆ เรื่อง ขอบคุณที่คอยเตือนสติเวลาฉันทำตัวเอ๋อๆ และขอบคุณที่อยู่ข้างๆ กันเสมอในทุกช่วงเวลาเลยนะแก ช่วงนี้คิดถึงแกมากๆ เลยรู้ป่าวววว 😭💖' },
+            { type: 'system', text: '🎉 ALERT: POPUP SYSTEM ACTIVATED 🎉' },
+            { type: 'final', text: 'HAPPY BIRTHDAY LITA! 🖤💖 แกคือเพื่อนที่ดีที่สุดในชีวิตฉันเลยนะเว้ยยย!' }
+        ];
+
+        let currentStep = 0;
+        const chatBody = document.getElementById('chatBody');
+        const nextBtn = document.getElementById('nextBtn');
+
+        function startChatFlow() {
+            processChat();
+        }
+
+        function processChat() {
+            if (currentStep >= chatScript.length) {
+                triggerFireworks();
+                return;
+            }
+
+            nextBtn.disabled = true;
+            const data = chatScript[currentStep];
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message');
+
+            if (data.type === 'ai') {
+                msgDiv.classList.add('msg-ai');
+                chatBody.appendChild(msgDiv);
+                typeWriter(msgDiv, data.text, 0, () => {
+                    nextBtn.disabled = false;
+                    chatBody.scrollTop = chatBody.scrollHeight;
+                });
+            } else if (data.type === 'me') {
+                msgDiv.classList.add('msg-me');
+                msgDiv.innerText = data.text;
+                chatBody.appendChild(msgDiv);
+                setTimeout(() => {
+                    nextBtn.disabled = false;
+                    chatBody.scrollTop = chatBody.scrollHeight;
+                }, 400);
+            } else if (data.type === 'system') {
+                msgDiv.classList.add('msg-system');
+                msgDiv.innerText = data.text;
+                chatBody.appendChild(msgDiv);
+                setTimeout(() => {
+                    nextBtn.disabled = false;
+                    chatBody.scrollTop = chatBody.scrollHeight;
+                }, 500);
+            } else if (data.type === 'final') {
+                msgDiv.classList.add('msg-me');
+                msgDiv.style.background = '#ff007f';
+                msgDiv.style.color = '#fff';
+                msgDiv.style.fontSize = '1.2rem';
+                msgDiv.style.textAlign = 'center';
+                msgDiv.innerText = data.text;
+                chatBody.appendChild(msgDiv);
+                
+                alert("🌸 HAPPY BIRTHDAY LITA 🖤\nจากเพื่อนรัก 8-9 ปีที่แค่มองหน้าก็ขำ!");
+                triggerFireworks();
+                
+                nextBtn.innerText = "ฉลองวันเกิดให้ Lita! 🎇";
+                nextBtn.disabled = false;
+            }
+
+            currentStep++;
+        }
+
+        function typeWriter(element, text, index, callback) {
+            if (index < text.length) {
+                element.innerHTML = text.substring(0, index + 1) + '<span class="typed-cursor">|</span>';
+                setTimeout(() => {
+                    typeWriter(element, text, index + 1, callback);
+                }, 30);
+            } else {
+                element.innerHTML = text;
+                if (callback) callback();
+            }
+        }
+
+        function triggerFireworks() {
+            const duration = 5 * 1000;
+            const animationEnd = Date.now() + duration;
+            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100, colors: ['#f4a9c2', '#e07a9b', '#ffffff', '#1a1a1a'] };
+
+            function randomInRange(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            const interval = setInterval(function() {
+                const timeLeft = animationEnd - Date.now();
+
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+
+                const particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+    </script>
+</body>
+</html>
